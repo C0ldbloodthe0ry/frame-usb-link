@@ -41,6 +41,7 @@ describe() {   # one human paragraph about the current state
   local blocked; blocked=$(val blocked "$s")
   local now
   if [ "$blocked" = yes ]; then now="OFF"; else now="ON"; fi
+  [ "$(val devmode "$s")" != yes ] && [ "$now" = ON ] && now="unavailable (Developer Mode is off)"
   local saved="Off (stays off until you turn it on)"
   [ "$mode" = always ] && saved="Always on"
   [ "$mode" = off ] && [ "$now" = ON ] && saved="Off after the next reboot (On is for this session)"
@@ -66,25 +67,35 @@ gui() {
   need_install
   local info choice
   info=$(describe)
+  # Pre-select the mode that is in effect now: Off if blocked, else Always on or On (this session).
+  local s cur ssh_label
+  s=$(state)
+  if [ "$(val blocked "$s")" = yes ]; then cur=off
+  elif [ "$(saved_mode)" = always ]; then cur=always
+  else cur=on; fi
+  if [ "$(val ssh "$s")" = active ]; then ssh_label="Stop SSH (it is running)"
+  else ssh_label="Start SSH until the next reboot (log in over the cable)"; fi
+  sel() { [ "$1" = "$cur" ] && echo TRUE || echo FALSE; }
   if command -v zenity >/dev/null; then
-    choice=$(zenity --list --radiolist --title="USB Link" --width=520 --height=420 \
-      --text="$info" --column="" --column="Mode" --column="What it does" --hide-header \
-      FALSE on     "On until the next reboot" \
-      FALSE always "Always on (also after reboots)" \
-      FALSE off    "Off: the port only charges, until you turn it on" \
-      FALSE ssh    "Start or stop SSH (log in over the cable)" \
-      --print-column=2 2>/dev/null) || exit 0
+    choice=$(zenity --list --radiolist --title="USB Link" --width=540 --height=330 \
+      --text="$info" --column="" --column="key" --column="Mode" --hide-header --hide-column=2 \
+      "$(sel on)"     on     "On until the next reboot" \
+      "$(sel always)" always "Always on (also after reboots)" \
+      "$(sel off)"    off    "Off: the port only charges, until you turn it on" \
+      FALSE           ssh    "$ssh_label" \
+      --print-column=2 --ok-label="Apply" 2>/dev/null) || exit 0
   elif command -v kdialog >/dev/null; then
     choice=$(kdialog --title "USB Link" --radiolist "$info" \
-      on "On until the next reboot" off always "Always on (also after reboots)" off \
-      off "Off: the port only charges, until you turn it on" off \
-      ssh "Start or stop SSH (log in over the cable)" off 2>/dev/null) || exit 0
+      on "On until the next reboot" "$( [ $cur = on ] && echo on || echo off)" \
+      always "Always on (also after reboots)" "$( [ $cur = always ] && echo on || echo off)" \
+      off "Off: the port only charges, until you turn it on" "$( [ $cur = off ] && echo on || echo off)" \
+      ssh "$ssh_label" off 2>/dev/null) || exit 0
   else
     say "$info"; exit 0
   fi
   case "$choice" in
     on) do_on;; always) do_always;; off) do_off;;
-    ssh) if [ "$(val ssh "$(state)")" = active ]; then root ssh-stop && say "SSH server stopped."
+    ssh) if [ "$(val ssh "$s")" = active ]; then root ssh-stop && say "SSH server stopped."
          else root ssh-start && say "SSH server started until the next reboot."; fi;;
   esac
 }

@@ -22,6 +22,13 @@ Open **USB Link** from the Frame's app menu and pick a mode:
 | **Off** | The USB-C port only charges: no USB network and no USB debugging. Stays off, also after reboots, until you pick On |
 | **Start or stop SSH** | Starts the SSH server until the next reboot, so the computer can log in over the cable |
 
+| | |
+|---|---|
+| ![Off](docs/screenshots/1-off.png) | ![Always on](docs/screenshots/2-always-on.png) |
+| ![On until reboot](docs/screenshots/3-on-until-reboot.png) | ![Developer Mode off](docs/screenshots/4-developer-mode-off.png) |
+
+The menu opens with the mode that is in effect now already selected, and the SSH line says whether SSH is running.
+
 The same from the Frame's terminal: `frame-usb-link on | off | always | status | ssh on|off` (`-h` for help).
 
 ## Install on the Frame
