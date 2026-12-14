@@ -8,7 +8,7 @@ Valve hides this link behind Developer Mode. With Developer Mode on, SteamOS on 
 port as a network adapter (CDC NCM) and gives the computer an address from its own small DHCP server. Frame
 USB Link adds the switch, keeps the link awake on the computer, and walks you through SSH setup.
 
-Measured with a Legion Go S on CachyOS: about 2 ms ping and 200 to 270 Mbit/s (25 to 34 MB/s). The Frame's
+Measured with a Legion Go S on CachyOS: about 2 ms ping and 200 to 325 Mbit/s (25 to 40 MB/s). The Frame's
 port is USB 2.0, so that is close to the ceiling.
 
 ## The switch on the Frame
