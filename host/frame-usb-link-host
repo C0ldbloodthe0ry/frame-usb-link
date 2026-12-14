@@ -13,7 +13,7 @@
 # Setup asks for this computer's password once, to add one udev rule:
 #   /etc/udev/rules.d/90-steam-frame-usb-power.rules  (stops Linux putting the Frame's USB link to sleep)
 set -u
-VERSION=1.0.0
+VERSION=1.1.0
 RULE=/etc/udev/rules.d/90-steam-frame-usb-power.rules
 VID=28de PID=2460
 FRAME_USER=${FRAME_USER:-steamos}
@@ -136,6 +136,7 @@ Terminal=true
 Categories=Settings;Network;
 D
   ok "installed to ~/.local/bin/frame-usb-link-host (menu: \"Steam Frame USB Link\")"
+  case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "~/.local/bin is not in your PATH: use the full path $HOME/.local/bin/frame-usb-link-host";; esac
 }
 
 cmd_status() {
@@ -163,8 +164,8 @@ case "${1:-}" in
        exec ssh -o StrictHostKeyChecking=accept-new "$FRAME_USER@$fa" "$@";;
   uninstall)
     [ -f "$RULE" ] && { sudo rm -f "$RULE" && sudo udevadm control --reload && echo "removed $RULE"; }
-    rm -f "$HOME/.local/share/applications/frame-usb-link-host.desktop"
-    echo "removed the menu entry; delete ~/.local/bin/frame-usb-link-host yourself if you want it gone too"
-    echo "(your SSH key and the key on the Frame were left alone)";;
+    rm -f "$HOME/.local/share/applications/frame-usb-link-host.desktop" "$HOME/.local/bin/frame-usb-link-host"
+    echo "removed the menu entry and ~/.local/bin/frame-usb-link-host"
+    echo "(your SSH key and the key on the Frame were left alone; the Frame side is removed on the Frame)";;
   *) die "unknown command '$1' (frame-usb-link-host -h)";;
 esac

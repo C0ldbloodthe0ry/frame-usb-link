@@ -11,6 +11,29 @@ USB Link adds the switch, keeps the link awake on the computer, and walks you th
 Measured with a Legion Go S on CachyOS: about 2 ms ping and 200 to 325 Mbit/s (25 to 40 MB/s). The Frame's
 port is USB 2.0, so that is close to the ceiling.
 
+## Quick install (one line each)
+
+First turn on **Developer Mode** on the Frame (**Settings > System**). Then paste one line into a terminal on each
+device and press Enter.
+
+**On the Steam Frame**, in a terminal (Konsole) on its desktop:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/C0ldbloodthe0ry/frame-usb-link/main/get-frame.sh | bash
+```
+
+**On the Steam Deck (Desktop Mode), Steam Machine or Linux PC**, in a terminal (Konsole):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/C0ldbloodthe0ry/frame-usb-link/main/get-host.sh | bash
+```
+
+Each line downloads the latest release, checks it against its checksum, and installs it. It asks for your password
+once, and helps you set one if you have none yet (common on a Steam Deck). **To update or uninstall, run the same line
+again**: it sees that Frame USB Link is installed and offers **1) Update, 2) Uninstall, 3) Cancel**.
+
+The manual steps below do the same thing, if you prefer to download the release yourself.
+
 ## The switch on the Frame
 
 Open **USB Link** from the Frame's app menu and pick a mode:
@@ -36,8 +59,8 @@ The same from the Frame's terminal: `frame-usb-link on | off | always | status |
 1. On the Frame: **Settings > System > Developer Mode** on.
 2. Download the release and open a terminal (Konsole) on the Frame's desktop:
    ```sh
-   tar -xzf frame-usb-link-1.0.0.tar.gz
-   cd frame-usb-link-1.0.0
+   tar -xzf frame-usb-link-1.1.0.tar.gz
+   cd frame-usb-link-1.1.0
    bash frame/install.sh
    ```
    It asks for your password once. If your `steamos` user has no password yet, it helps you set one first.

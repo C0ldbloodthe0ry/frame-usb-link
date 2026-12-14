@@ -34,7 +34,7 @@ case "${1:-}" in
 esac
 
 [ "$(id -u)" -ne 0 ] || die "Run this as your normal user (steamos), not with sudo. It asks for the password itself."
-systemctl cat usb-gadget.target >/dev/null 2>&1 || die "This system has no SteamOS USB gadget service. Frame USB Link is for the Steam Frame."
+[ -e /usr/share/deckard/usb-ncm-gadget.sh ] || die "This is not a Steam Frame (no SteamOS Frame USB network service). On a computer use get-host.sh or host/frame-usb-link-host."
 
 ask_password_once() {
   if sudo -n true 2>/dev/null; then return; fi
