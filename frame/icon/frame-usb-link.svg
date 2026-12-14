@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3550"/>
+      <stop offset="1" stop-color="#121826"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8f9bb3"/>
+      <stop offset="0.45" stop-color="#eef2f8"/>
+      <stop offset="1" stop-color="#7d889e"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1d2433"/>
+      <stop offset="0.5" stop-color="#3a4560"/>
+      <stop offset="1" stop-color="#1d2433"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#5fe3a1" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#5fe3a1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- tile -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)"/>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="13.5" fill="none" stroke="#ffffff" stroke-opacity="0.12"/>
+  <!-- on/off ring behind the plug -->
+  <path d="M20.5 17.5 A17 17 0 1 0 43.5 17.5" fill="none" stroke="#5fe3a1" stroke-width="4" stroke-linecap="round"/>
+  <!-- cable -->
+  <rect x="29" y="44" width="6" height="16" rx="2" fill="#1a2030"/>
+  <!-- plug body -->
+  <rect x="22" y="27" width="20" height="19" rx="4" fill="url(#body)" stroke="#0c111b" stroke-width="1"/>
+  <!-- USB-C metal shell, rounded ends -->
+  <rect x="24" y="9" width="16" height="20" rx="5" fill="url(#metal)" stroke="#5b6479" stroke-width="0.8"/>
+  <rect x="27.5" y="12.5" width="9" height="13" rx="3" fill="#2a3142"/>
+  <rect x="29.5" y="15" width="5" height="8" rx="1.2" fill="#c9d1df"/>
+  <!-- status light -->
+  <circle cx="32" cy="38" r="6" fill="url(#glow)"/>
+  <circle cx="32" cy="38" r="2.2" fill="#8bf5c0"/>
+  <!-- highlight -->
+  <path d="M25.5 11.5 Q32 9.8 38.5 11.5" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1"/>
+</svg>

@@ -1,0 +1,109 @@
+#!/bin/bash
+# frame-usb-link: turn the Steam Frame's USB-C data link (USB networking + debug) on or off.
+#
+#   frame-usb-link              open the mode switch (what the app-menu launcher runs)
+#   frame-usb-link on           on until the next reboot, then back to your saved mode
+#   frame-usb-link off          off, and it stays off (even after reboots) until you turn it on
+#   frame-usb-link always       always on, also after reboots (SteamOS's normal behaviour)
+#   frame-usb-link status       show the mode and the link
+#   frame-usb-link ssh on|off   start/stop the SSH server until the next reboot (to log in over the cable)
+#   frame-usb-link apply        re-apply the saved mode (runs by itself at every boot)
+#   frame-usb-link -h | --help | help
+#
+# Off = the USB-C port only charges: no USB network, no USB debugging, the same as with Developer Mode off.
+# The link needs Developer Mode (Settings > System) for the USB network to exist at all.
+set -u
+VERSION=1.0.0
+ROOT=/etc/frame-usb-link/frame-usb-link-root
+CONF=${XDG_CONFIG_HOME:-$HOME/.config}/frame-usb-link
+MODE_FILE=$CONF/mode
+ICON=frame-usb-link
+
+say() {   # message to the terminal, or a notification when started from the app menu
+  if [ -t 1 ]; then echo "$1"; else notify-send -a "USB Link" -i "$ICON" "USB Link" "$1" 2>/dev/null || echo "$1"; fi
+}
+root() { sudo -n "$ROOT" "$@"; }
+saved_mode() { local m; m=$(cat "$MODE_FILE" 2>/dev/null); case "$m" in off|always) echo "$m";; *) echo always;; esac; }
+save_mode() { mkdir -p "$CONF" && echo "$1" > "$MODE_FILE"; }
+state() { root status 2>/dev/null; }
+val() { sed -n "s/^$1=//p" <<<"$2"; }
+
+need_install() {
+  if [ ! -x "$ROOT" ] || ! sudo -n -l "$ROOT" >/dev/null 2>&1; then
+    say "USB Link is not fully installed (the root helper or its sudo rule is missing). Run install.sh again."
+    exit 1
+  fi
+}
+
+describe() {   # one human paragraph about the current state
+  local s; s=$(state)
+  local mode; mode=$(saved_mode)
+  local blocked; blocked=$(val blocked "$s")
+  local now
+  if [ "$blocked" = yes ]; then now="OFF"; else now="ON"; fi
+  local saved="Off (stays off until you turn it on)"
+  [ "$mode" = always ] && saved="Always on"
+  [ "$mode" = off ] && [ "$now" = ON ] && saved="Off after the next reboot (On is for this session)"
+  echo "USB data link: $now"
+  echo "Saved mode: $saved"
+  if [ "$(val devmode "$s")" != yes ]; then
+    echo "Developer Mode: OFF. Turn it on in Settings > System, or the cable only charges."
+  fi
+  if [ "$(val bound "$s")" = yes ]; then
+    local a; a=$(val address "$s")
+    echo "Connected to a computer: yes${a:+ (this Frame is ${a%/*})}"
+  else
+    echo "Connected to a computer: no"
+  fi
+  echo "SSH server: $(val ssh "$s")"
+}
+
+do_on()     { need_install; root allow && say "USB link ON until the next reboot. Plug the cable into your computer."; }
+do_always() { need_install; save_mode always; root allow && say "USB link ALWAYS ON, also after reboots."; }
+do_off()    { need_install; save_mode off; root block && say "USB link OFF. The USB-C port only charges until you turn it on."; }
+
+gui() {
+  need_install
+  local info choice
+  info=$(describe)
+  if command -v zenity >/dev/null; then
+    choice=$(zenity --list --radiolist --title="USB Link" --width=520 --height=420 \
+      --text="$info" --column="" --column="Mode" --column="What it does" --hide-header \
+      FALSE on     "On until the next reboot" \
+      FALSE always "Always on (also after reboots)" \
+      FALSE off    "Off: the port only charges, until you turn it on" \
+      FALSE ssh    "Start or stop SSH (log in over the cable)" \
+      --print-column=2 2>/dev/null) || exit 0
+  elif command -v kdialog >/dev/null; then
+    choice=$(kdialog --title "USB Link" --radiolist "$info" \
+      on "On until the next reboot" off always "Always on (also after reboots)" off \
+      off "Off: the port only charges, until you turn it on" off \
+      ssh "Start or stop SSH (log in over the cable)" off 2>/dev/null) || exit 0
+  else
+    say "$info"; exit 0
+  fi
+  case "$choice" in
+    on) do_on;; always) do_always;; off) do_off;;
+    ssh) if [ "$(val ssh "$(state)")" = active ]; then root ssh-stop && say "SSH server stopped."
+         else root ssh-start && say "SSH server started until the next reboot."; fi;;
+  esac
+}
+
+case "${1:-}" in
+  -h|--help|-help|help) awk 'NR>1 && /^#/{sub(/^# ?/,"");print;next} NR>1{exit}' "$0"; echo "version $VERSION";;
+  "")      if [ -t 0 ] && [ -t 1 ] && [ -z "${FRAME_USB_LINK_GUI:-}" ]; then need_install; describe; echo; echo "Change it with: frame-usb-link on | off | always   (frame-usb-link -h for more)"; else gui; fi;;
+  gui)     gui;;
+  on)      do_on;;
+  off)     do_off;;
+  always)  do_always;;
+  status)  need_install; describe;;
+  apply)   [ -x "$ROOT" ] || exit 0
+           if [ "$(saved_mode)" = off ]; then root block; else root allow; fi;;
+  ssh)     need_install
+           case "${2:-}" in
+             on)  root ssh-start && say "SSH server started until the next reboot.";;
+             off) root ssh-stop && say "SSH server stopped.";;
+             *)   echo "usage: frame-usb-link ssh on|off" >&2; exit 2;;
+           esac;;
+  *)       echo "unknown command '$1' (frame-usb-link -h for help)" >&2; exit 2;;
+esac

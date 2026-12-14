@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=USB Link
+Comment=Switch the USB-C data link to your computer on or off
+Exec=env FRAME_USB_LINK_GUI=1 @BIN@ gui
+Icon=frame-usb-link
+Terminal=false
+Categories=Settings;Utility;

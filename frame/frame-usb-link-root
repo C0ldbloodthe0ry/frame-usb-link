@@ -1,0 +1,44 @@
+#!/bin/bash
+# frame-usb-link-root: the only part of Frame USB Link that runs as root.
+# Installed root-owned at /etc/frame-usb-link/frame-usb-link-root; the sudoers rule lets the wheel group
+# run it without a password. It takes exactly one of the words below and nothing else.
+#
+#   block      stop the USB data link and keep it stopped, even when a cable is plugged in.
+#              The block is a RUNTIME mask (/run/systemd/system): it is gone after a reboot, and
+#              nothing is written to disk, so it can never affect booting.
+#   allow      remove that block and start the link again (if a cable is in).
+#   ssh-start  start the SSH server until the next reboot (never enables it).
+#   ssh-stop   stop the SSH server (never disables it).
+#   status     print the state as key=value lines.
+set -u
+PATH=/usr/bin:/bin
+UNITS=(usb-gadget.target usb-gadget.service)
+
+blocked() { [ "$(readlink /run/systemd/system/usb-gadget.target 2>/dev/null)" = /dev/null ]; }
+
+case "${1:-}" in
+  block)
+    systemctl mask --runtime --quiet "${UNITS[@]}" || exit 1
+    systemctl stop usb-gadget.target usb-gadget.service 2>/dev/null
+    # SteamOS ties the network and debug pieces to the gadget; stop any that are left.
+    systemctl stop 'usb-ncm-dnsmasq@*.service' 'usb-ncm-gadget@*.service' adbd-post.service 2>/dev/null
+    exit 0;;
+  allow)
+    systemctl unmask --runtime --quiet "${UNITS[@]}" || exit 1
+    # Start it now only if the port is in device mode (a cable to a host is in); otherwise the next
+    # plug-in starts it, as SteamOS normally does.
+    if [ -n "$(ls /sys/class/udc 2>/dev/null)" ]; then systemctl start usb-gadget.target 2>/dev/null; fi
+    exit 0;;
+  ssh-start) systemctl start sshd.service;;
+  ssh-stop)  systemctl stop sshd.service;;
+  status)
+    g=/sys/kernel/config/usb_gadget/g1
+    echo "devmode=$([ -e /etc/systemd/system/adbd.service.d/steamos-devkit-enabled ] && echo yes || echo no)"
+    echo "blocked=$(blocked && echo yes || echo no)"
+    echo "bound=$([ -s $g/UDC ] && [ -n "$(tr -d '[:space:]' < $g/UDC)" ] && echo yes || echo no)"
+    echo "network=$([ -e $g/configs/c.1/ncm.usb0 ] && echo yes || echo no)"
+    echo "address=$(ip -4 -o addr show usb0 2>/dev/null | awk '{print $4}' | head -1)"
+    echo "ssh=$(systemctl is-active sshd.service 2>/dev/null)"
+    exit 0;;
+  *) echo "usage: frame-usb-link-root block|allow|ssh-start|ssh-stop|status" >&2; exit 2;;
+esac

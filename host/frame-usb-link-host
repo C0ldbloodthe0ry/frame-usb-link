@@ -1,0 +1,170 @@
+#!/bin/bash
+# frame-usb-link-host: the computer side of Frame USB Link. Works on a Steam Deck, a Steam Machine or any
+# Linux PC; no Tailscale or shared Wi-Fi needed, only a USB-C data cable to the Steam Frame.
+#
+#   frame-usb-link-host setup       guided setup: checks this computer, keeps the link awake, finds the Frame,
+#                                   and (if you want) sets up SSH logins to it. Safe to run again.
+#   frame-usb-link-host status      is the Frame connected, its address, ping
+#   frame-usb-link-host ssh [cmd]   log in to the Frame over the cable (or run one command there)
+#   frame-usb-link-host ip          print the Frame's address on the cable (for scp, rsync, ...)
+#   frame-usb-link-host uninstall   remove what setup added to this computer
+#   frame-usb-link-host -h | --help | help
+#
+# Setup asks for this computer's password once, to add one udev rule:
+#   /etc/udev/rules.d/90-steam-frame-usb-power.rules  (stops Linux putting the Frame's USB link to sleep)
+set -u
+VERSION=1.0.0
+RULE=/etc/udev/rules.d/90-steam-frame-usb-power.rules
+VID=28de PID=2460
+FRAME_USER=${FRAME_USER:-steamos}
+KEY=$HOME/.ssh/id_ed25519
+
+bold() { printf '\n\e[1m%s\e[0m\n' "$*"; }
+ok()   { printf '  \e[32mok\e[0m   %s\n' "$*"; }
+warn() { printf '  \e[33m!!\e[0m   %s\n' "$*"; }
+die()  { printf '\e[31m%s\e[0m\n' "$*" >&2; exit 1; }
+yes_no() { local a; read -r -p "$1 [Y/n] " a; [[ ! $a =~ ^[Nn] ]]; }
+
+frame_iface() {   # the network interface whose USB device is the Steam Frame
+  local n d
+  for n in /sys/class/net/*; do
+    d=$(readlink -f "$n/device" 2>/dev/null) || continue
+    [ -n "$d" ] || continue
+    d=$(dirname "$d")
+    if [ "$(cat "$d/idVendor" 2>/dev/null)" = $VID ] && [ "$(cat "$d/idProduct" 2>/dev/null)" = $PID ]; then
+      basename "$n"; return 0
+    fi
+  done
+  return 1
+}
+frame_usb_dev() {
+  local d; for d in /sys/bus/usb/devices/*; do
+    [ "$(cat "$d/idVendor" 2>/dev/null)" = $VID ] && [ "$(cat "$d/idProduct" 2>/dev/null)" = $PID ] && { echo "$d"; return 0; }
+  done; return 1
+}
+my_addr() { ip -4 -o addr show "$1" 2>/dev/null | awk '{print $4}' | head -1; }
+frame_addr() {   # the Frame's own DHCP server hands out addresses in a /29 and sits on its first address
+  local if a; if=$(frame_iface) || return 1; a=$(my_addr "$if"); [ -n "$a" ] || return 1
+  python3 -c "import ipaddress,sys; n=ipaddress.ip_interface(sys.argv[1]).network; print(next(n.hosts()))" "$a"
+}
+
+check_driver() {
+  if [ -d /sys/module/cdc_ncm ] || modinfo cdc_ncm >/dev/null 2>&1; then ok "USB network driver (cdc_ncm) is available"
+  else die "This computer's kernel has no cdc_ncm driver, which the Frame's USB link needs."; fi
+}
+
+install_rule() {
+  local want; want=$(cat <<R
+# Steam Frame USB network link (Developer Mode, CDC NCM): keep it awake (no autosuspend).
+# $VID:$PID Valve "Steam Frame" USB gadget. Added by frame-usb-link-host.
+ACTION=="add|bind", SUBSYSTEM=="usb", ATTR{idVendor}=="$VID", ATTR{idProduct}=="$PID", TEST=="power/control", ATTR{power/control}="on"
+R
+)
+  if [ -f "$RULE" ] && grep -q "$VID.*$PID" "$RULE"; then ok "USB power-saving is already off for the Frame"; return; fi
+  echo "  Adding $RULE so Linux does not put the Frame's USB link to sleep."
+  echo "  This needs your password once:"
+  if ! sudo -n true 2>/dev/null && [ "$(passwd -S "$(id -un)" 2>/dev/null | awk '{print $2}')" != P ]; then
+    warn "Your user has no password yet (common on a Steam Deck). Set one now:"; passwd || die "No password set."
+  fi
+  printf '%s\n' "$want" | sudo tee "$RULE" >/dev/null || die "Could not write $RULE."
+  sudo udevadm control --reload
+  local d; d=$(frame_usb_dev) && echo on | sudo tee "$d/power/control" >/dev/null
+  ok "USB power-saving turned off for the Frame"
+}
+
+wait_for_frame() {
+  local i if
+  if ! frame_iface >/dev/null; then
+    bold "Now connect the Frame:"
+    echo "  1. On the Frame: Settings > System > turn on Developer Mode."
+    echo "  2. On the Frame: open \"USB Link\" from the app menu and pick On (or Always on)."
+    echo "     (No USB Link app? Install it on the Frame first, see README.)"
+    echo "  3. Plug a USB-C DATA cable from the Frame into this computer."
+    echo "  Waiting for the Frame (up to 3 minutes; Ctrl+C to stop)..."
+    for i in $(seq 180); do frame_iface >/dev/null && break; sleep 1; done
+  fi
+  if=$(frame_iface) || die "The Frame did not show up. Check Developer Mode, the USB Link mode and that the cable carries data."
+  ok "Frame found on this computer as network interface $if"
+  for i in $(seq 30); do [ -n "$(my_addr "$if")" ] && break; sleep 1; done
+  if [ -z "$(my_addr "$if")" ]; then
+    if ! command -v nmcli >/dev/null; then
+      warn "No address yet and NetworkManager is not running here. Ask your network tool to use DHCP on $if."
+    else
+      nmcli device connect "$if" >/dev/null 2>&1
+      for i in $(seq 20); do [ -n "$(my_addr "$if")" ] && break; sleep 1; done
+    fi
+  fi
+  [ -n "$(my_addr "$if")" ] || die "The Frame is connected but gave this computer no address. Unplug and replug the cable, then run setup again."
+  ok "This computer is $(my_addr "$if" | cut -d/ -f1), the Frame is $(frame_addr)"
+}
+
+setup_ssh() {
+  local fa; fa=$(frame_addr) || return
+  bold "SSH: log in to the Frame and copy files over the cable."
+  yes_no "Set up SSH logins to the Frame now?" || { echo "  Skipped. Run setup again any time."; return; }
+  if ! (exec 3<>"/dev/tcp/$fa/22") 2>/dev/null; then
+    warn "The Frame's SSH server is not running."
+    echo "  On the Frame: open \"USB Link\" and pick \"Start or stop SSH\", then press Enter here."
+    read -r _
+    (exec 3<>"/dev/tcp/$fa/22") 2>/dev/null || { warn "Still no SSH on the Frame; skipped."; return; }
+  fi
+  [ -f "$KEY" ] || { ssh-keygen -q -t ed25519 -N '' -f "$KEY" -C "$(id -un)@$(hostname) frame-usb-link" && ok "made an SSH key ($KEY)"; }
+  if ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$FRAME_USER@$fa" true 2>/dev/null; then
+    ok "SSH login to the Frame already works"
+  else
+    echo "  Copying this computer's key to the Frame. Type the Frame's password for '$FRAME_USER' when asked"
+    echo "  (the one you set while installing USB Link on the Frame):"
+    ssh-copy-id -i "$KEY.pub" -o StrictHostKeyChecking=accept-new "$FRAME_USER@$fa" || { warn "Key copy failed; skipped."; return; }
+    ok "SSH key installed on the Frame"
+  fi
+  echo "  Log in with:   frame-usb-link-host ssh"
+  echo "  Copy files:    scp FILE $FRAME_USER@\$(frame-usb-link-host ip):~/Downloads/"
+}
+
+install_self() {   # put this script and a menu entry in place for the current user
+  local me; me=$(readlink -f "$0")
+  mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
+  [ "$me" = "$HOME/.local/bin/frame-usb-link-host" ] || install -m 0755 "$me" "$HOME/.local/bin/frame-usb-link-host"
+  cat > "$HOME/.local/share/applications/frame-usb-link-host.desktop" <<D
+[Desktop Entry]
+Type=Application
+Name=Steam Frame USB Link
+Comment=Set up or check the USB-C link to your Steam Frame
+Exec=$HOME/.local/bin/frame-usb-link-host setup
+Icon=network-wired
+Terminal=true
+Categories=Settings;Network;
+D
+  ok "installed to ~/.local/bin/frame-usb-link-host (menu: \"Steam Frame USB Link\")"
+}
+
+cmd_status() {
+  local if fa d
+  if ! if=$(frame_iface); then echo "Frame: not connected over USB"; return 1; fi
+  fa=$(frame_addr)
+  d=$(frame_usb_dev)
+  echo "Frame: connected on $if"
+  echo "This computer: $(my_addr "$if")   Frame: ${fa:-no address yet}"
+  echo "USB power-saving for the Frame: $( [ "$(cat "$d/power/control" 2>/dev/null)" = on ] && echo off || echo ON, run setup)"
+  [ -n "$fa" ] && ping -c 3 -i 0.3 -W 1 "$fa" | tail -1
+}
+
+case "${1:-}" in
+  -h|--help|-help|help|"") awk 'NR>1 && /^#/{sub(/^# ?/,"");print;next} NR>1{exit}' "$0"; echo "version $VERSION";;
+  setup)
+    [ "$(id -u)" -ne 0 ] || die "Run setup as your normal user, not with sudo."
+    bold "Steam Frame USB Link: computer setup ($(hostname))"
+    check_driver; install_rule; install_self; wait_for_frame; setup_ssh
+    bold "Done. The Frame and this computer are linked over USB."
+    echo "  Check it any time: frame-usb-link-host status";;
+  status) cmd_status;;
+  ip) frame_addr || { echo "Frame not connected over USB" >&2; exit 1; };;
+  ssh) shift; fa=$(frame_addr) || die "Frame not connected over USB."
+       exec ssh -o StrictHostKeyChecking=accept-new "$FRAME_USER@$fa" "$@";;
+  uninstall)
+    [ -f "$RULE" ] && { sudo rm -f "$RULE" && sudo udevadm control --reload && echo "removed $RULE"; }
+    rm -f "$HOME/.local/share/applications/frame-usb-link-host.desktop"
+    echo "removed the menu entry; delete ~/.local/bin/frame-usb-link-host yourself if you want it gone too"
+    echo "(your SSH key and the key on the Frame were left alone)";;
+  *) die "unknown command '$1' (frame-usb-link-host -h)";;
+esac

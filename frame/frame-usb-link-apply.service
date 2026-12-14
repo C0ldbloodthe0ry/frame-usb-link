@@ -1,0 +1,9 @@
+[Unit]
+Description=Frame USB Link: re-apply the saved USB link mode
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/frame-usb-link apply
+
+[Install]
+WantedBy=default.target
