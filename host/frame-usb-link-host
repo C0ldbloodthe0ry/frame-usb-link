@@ -13,7 +13,7 @@
 # Setup asks for this computer's password once, to add one udev rule:
 #   /etc/udev/rules.d/90-steam-frame-usb-power.rules  (stops Linux putting the Frame's USB link to sleep)
 set -u
-VERSION=1.1.0
+VERSION=1.1.1
 RULE=/etc/udev/rules.d/90-steam-frame-usb-power.rules
 VID=28de PID=2460
 FRAME_USER=${FRAME_USER:-steamos}

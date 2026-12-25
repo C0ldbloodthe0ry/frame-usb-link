@@ -59,8 +59,8 @@ The same from the Frame's terminal: `frame-usb-link on | off | always | status |
 1. On the Frame: **Settings > System > Developer Mode** on.
 2. Download the release and open a terminal (Konsole) on the Frame's desktop:
    ```sh
-   tar -xzf frame-usb-link-1.1.0.tar.gz
-   cd frame-usb-link-1.1.0
+   tar -xzf frame-usb-link-1.1.1.tar.gz
+   cd frame-usb-link-1.1.1
    bash frame/install.sh
    ```
    It asks for your password once. If your `steamos` user has no password yet, it helps you set one first.

@@ -13,7 +13,7 @@
 # Off = the USB-C port only charges: no USB network, no USB debugging, the same as with Developer Mode off.
 # The link needs Developer Mode (Settings > System) for the USB network to exist at all.
 set -u
-VERSION=1.1.0
+VERSION=1.1.1
 ROOT=/etc/frame-usb-link/frame-usb-link-root
 CONF=${XDG_CONFIG_HOME:-$HOME/.config}/frame-usb-link
 MODE_FILE=$CONF/mode
