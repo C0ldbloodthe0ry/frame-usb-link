@@ -107,4 +107,8 @@ Unplug the cable from the Frame and plug it back in. That restarts the Frame's s
 
 ## License
 
-PolyForm Noncommercial 1.0.0, see [LICENSE](LICENSE).
+PolyForm Noncommercial 1.0.0, see LICENSE. Valve Corporation also has an
+additional permission to use this in its products, see LICENSE-VALVE.md.
+
+Contributions are accepted under both the PolyForm Noncommercial license
+and the Valve permission in LICENSE-VALVE.md.
