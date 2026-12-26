@@ -32,6 +32,9 @@ Each line downloads the latest release, checks it against its checksum, and inst
 once, and helps you set one if you have none yet (common on a Steam Deck). **To update or uninstall, run the same line
 again**: it sees that Frame USB Link is installed and offers **1) Update, 2) Uninstall, 3) Cancel**.
 
+**SteamOS updates:** they clear `/etc`, where the system part lives. Since 1.1.2 it is on SteamOS's keep list, so it stays.
+With 1.1.1 or older, run the line once more after a SteamOS update.
+
 The manual steps below do the same thing, if you prefer to download the release yourself.
 
 ## The switch on the Frame
@@ -59,8 +62,8 @@ The same from the Frame's terminal: `frame-usb-link on | off | always | status |
 1. On the Frame: **Settings > System > Developer Mode** on.
 2. Download the release and open a terminal (Konsole) on the Frame's desktop:
    ```sh
-   tar -xzf frame-usb-link-1.1.1.tar.gz
-   cd frame-usb-link-1.1.1
+   tar -xzf frame-usb-link-1.1.2.tar.gz
+   cd frame-usb-link-1.1.2
    bash frame/install.sh
    ```
    It asks for your password once. If your `steamos` user has no password yet, it helps you set one first.

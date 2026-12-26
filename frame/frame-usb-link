@@ -13,7 +13,7 @@
 # Off = the USB-C port only charges: no USB network, no USB debugging, the same as with Developer Mode off.
 # The link needs Developer Mode (Settings > System) for the USB network to exist at all.
 set -u
-VERSION=1.1.1
+VERSION=1.1.2
 ROOT=/etc/frame-usb-link/frame-usb-link-root
 CONF=${XDG_CONFIG_HOME:-$HOME/.config}/frame-usb-link
 MODE_FILE=$CONF/mode
@@ -30,7 +30,7 @@ val() { sed -n "s/^$1=//p" <<<"$2"; }
 
 need_install() {
   if [ ! -x "$ROOT" ] || ! sudo -n -l "$ROOT" >/dev/null 2>&1; then
-    say "USB Link is not fully installed (the root helper or its sudo rule is missing). Run install.sh again."
+    say "USB Link is not fully installed (the root helper or its sudo rule is missing). A SteamOS update can remove them. Run install.sh again; your settings are kept."
     exit 1
   fi
 }
@@ -108,7 +108,13 @@ case "${1:-}" in
   off)     do_off;;
   always)  do_always;;
   status)  need_install; describe;;
-  apply)   [ -x "$ROOT" ] || exit 0
+  apply)   if [ ! -x "$ROOT" ]; then
+             # A SteamOS update can clear /etc. Say so (once the desktop can show it) instead of silently doing nothing.
+             msg="USB Link's system part is gone (a SteamOS update clears it). Run its installer again: your settings are kept."
+             echo "$msg" >&2; sleep "${FRAME_USB_LINK_WAIT:-30}"
+             notify-send -a "USB Link" -i "$ICON" "USB Link" "$msg" 2>/dev/null
+             exit 1
+           fi
            if [ "$(saved_mode)" = off ]; then root block; else root allow; fi;;
   ssh)     need_install
            case "${2:-}" in

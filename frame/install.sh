@@ -9,6 +9,8 @@
 #   As root (the only system changes; both checked before they are put in place):
 #     /etc/frame-usb-link/frame-usb-link-root   small helper that starts/stops the USB link
 #     /etc/sudoers.d/zz-frame-usb-link           lets the wheel group run that one helper without a password
+#     /etc/atomic-update.conf.d/frame-usb-link.conf   tells SteamOS to keep those two: every SteamOS update
+#                                                clears /etc except what is on such a list
 #   As you (your home folder):
 #     ~/.local/bin/frame-usb-link, the "USB Link" app-menu entry and icon,
 #     a user service that re-applies your saved mode at every boot.
@@ -19,6 +21,7 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 U=$(id -un)
 ROOT_DIR=/etc/frame-usb-link
 SUDOERS=/etc/sudoers.d/zz-frame-usb-link     # zz-: sudo uses the LAST matching rule, so ours must sort after SteamOS's wheel rule
+KEEP=/etc/atomic-update.conf.d/frame-usb-link.conf
 BIN=$HOME/.local/bin/frame-usb-link
 APPS=$HOME/.local/share/applications
 ICONS=$HOME/.local/share/icons/hicolor
@@ -51,7 +54,7 @@ if [ "${1:-}" = --uninstall ]; then
   ask_password_once
   [ -x "$ROOT_DIR/frame-usb-link-root" ] && sudo "$ROOT_DIR/frame-usb-link-root" allow
   systemctl --user disable --now frame-usb-link-apply.service 2>/dev/null
-  sudo rm -f "$SUDOERS"; sudo rm -rf "$ROOT_DIR"
+  sudo rm -f "$SUDOERS" "$KEEP"; sudo rm -rf "$ROOT_DIR"
   rm -f "$BIN" "$APPS/frame-usb-link.desktop" "$UNIT"
   find "$ICONS" -name 'frame-usb-link.*' -delete 2>/dev/null
   rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/frame-usb-link"
@@ -71,11 +74,13 @@ sudo visudo -cqf "$tmp/sudoers" || die "The sudo rule did not validate; nothing 
 sudo install -d -m 0755 -o root -g root "$ROOT_DIR"
 sudo install -m 0755 -o root -g root "$here/frame-usb-link-root" "$ROOT_DIR/frame-usb-link-root"
 sudo install -m 0440 -o root -g root "$tmp/sudoers" "$SUDOERS"
+printf '%s\n' "## Frame USB Link: keep its helper and sudo rule when SteamOS updates" "$ROOT_DIR/**" "$SUDOERS" > "$tmp/keep"
+sudo install -D -m 0644 -o root -g root "$tmp/keep" "$KEEP"
 id -nG "$U" | grep -qw wheel || die "Your user is not in the wheel group, so the sudo rule cannot apply."
 sudo -k
 sudo -n -l "$ROOT_DIR/frame-usb-link-root" >/dev/null 2>&1 \
   || die "Installed, but sudo still asks for a password for the helper. Another sudo rule sorts after $SUDOERS."
-echo "  system helper and sudo rule installed"
+echo "  system helper and sudo rule installed (and kept when SteamOS updates)"
 
 # --- your part -------------------------------------------------------------------------------
 install -D -m 0755 "$here/frame-usb-link" "$BIN"

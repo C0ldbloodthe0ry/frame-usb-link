@@ -2,6 +2,9 @@
 
 One line per commit on the default branch, newest first (written by githome).
 
+## 2026-12-26
+- Frame USB Link 1.1.2: survives SteamOS updates
+
 ## 2026-12-25
 - Frame USB Link 1.1.1: release with the Valve license permission (LICENSE-VALVE.md)
 - Added an additional license permission for Valve Corporation (LICENSE-VALVE.md)
